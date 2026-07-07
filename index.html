@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ritual Snake</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.0/dist/ethers.umd.min.js"></script>
+<style>
+  :root{--bg:#04060c;--neon:#1d9bf0;--neon2:#22d3ee;--ink:#eaf3ff;--sub:#8296b0;--line:rgba(56,189,248,.22);--card:rgba(10,16,28,.55)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{font-family:'Inter',-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:32px 16px;position:relative;overflow-x:hidden}
+  #stars{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+  .glow{position:fixed;z-index:0;filter:blur(90px);opacity:.5;pointer-events:none}
+  .glow.a{top:-140px;left:-90px;width:420px;height:420px;background:radial-gradient(circle,#0a4a8f,transparent 70%)}
+  .glow.b{bottom:-160px;right:-110px;width:460px;height:460px;background:radial-gradient(circle,#5b2a8f,transparent 70%)}
+  .wrap{width:100%;max-width:960px;position:relative;z-index:1}
+  .brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:20px}
+  .brand img{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 0 10px rgba(34,211,238,.6))}
+  .brand h1{font-family:'Space Grotesk',sans-serif;font-size:30px;margin:0;background:linear-gradient(90deg,#eaf3ff,#22d3ee 55%,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.5px}
+  .layout{display:grid;grid-template-columns:1.25fr .9fr;gap:20px;align-items:start}
+  @media(max-width:820px){.layout{grid-template-columns:1fr}}
+  .hud{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .hud .s{font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:.6px}
+  .hud .s b{color:var(--ink);font-size:22px;font-family:'Space Grotesk',sans-serif;margin-left:6px}
+  .boardWrap{position:relative;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);background:rgba(6,10,20,.35);backdrop-filter:blur(6px)}
+  #game{display:block;width:100%;height:auto;touch-action:none}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(3,6,14,.82);backdrop-filter:blur(8px)}
+  .overlay.hidden{display:none}
+  .overlay h2{font-family:'Space Grotesk',sans-serif;font-size:28px;margin:0 0 8px;background:linear-gradient(90deg,#22d3ee,#a855f7);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .overlay p{color:var(--sub);font-size:14px;margin:0 0 14px;max-width:340px;line-height:1.55}
+  .fee{display:inline-block;background:rgba(4,10,20,.7);border:1px solid var(--line);color:var(--neon2);padding:5px 14px;border-radius:999px;font-size:13px;font-weight:600;margin-bottom:14px}
+  button{border:0;border-radius:13px;font-size:15px;font-weight:600;cursor:pointer;transition:.2s;padding:13px 20px;font-family:inherit}
+  button:hover{transform:translateY(-1px)}
+  button:disabled{opacity:.5;cursor:default;transform:none}
+  .primary{background:linear-gradient(135deg,#1d9bf0,#22d3ee);color:#03121a;box-shadow:0 10px 26px rgba(34,211,238,.4)}
+  .ghost{background:rgba(255,255,255,.06);color:var(--ink);border:1px solid var(--line);margin-top:10px}
+  .status{margin-top:12px;font-size:13px;color:var(--sub);min-height:18px;max-width:340px}
+  .pad{margin-top:14px;display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:8px;justify-content:center}
+  .pad button{padding:0;height:54px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink);font-size:20px}
+  .card{background:var(--card);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;padding:18px}
+  .lbHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .lbHead h3{margin:0;font-family:'Space Grotesk',sans-serif;font-size:17px}
+  .refresh{background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);padding:7px 12px;font-size:12px;border-radius:10px}
+  .lbRow{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:12px;margin-bottom:6px;background:rgba(255,255,255,.03);border:1px solid transparent}
+  .lbRow.mine{border-color:var(--neon);background:rgba(29,155,240,.14)}
+  .lbRank{width:32px;font-weight:700;font-family:'Space Grotesk',sans-serif;color:var(--neon2)}
+  .lbAv{width:26px;height:26px;border-radius:50%;background:#0a1020}
+  .lbAddr{flex:1;font-size:13px;color:var(--ink);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .lbScore{font-weight:700;font-family:'Space Grotesk',sans-serif;color:#fff}
+  .lbEmpty{color:var(--sub);font-size:13px;text-align:center;padding:16px}
+  label{display:block;font-size:11px;color:var(--sub);margin:12px 0 6px;text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+  .tin{width:100%;padding:11px;background:rgba(4,8,16,.6);border:1px solid var(--line);border-radius:11px;color:var(--ink);font-size:13px;outline:none;font-family:ui-monospace,monospace}
+  details{margin-top:14px}
+  summary{cursor:pointer;color:var(--sub);font-size:13px}
+  .foot{text-align:center;color:var(--sub);font-size:12px;margin-top:14px}
+  .foot a{color:var(--neon2);text-decoration:none}
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div class="glow a"></div>
+<div class="glow b"></div>
+<div class="wrap">
+  <div class="brand"><img src="logo.png" alt="Ritual"><h1>Ritual Snake</h1></div>
+  <div class="layout">
+    <div>
+      <div class="hud"><div class="s">Score<b id="score">0</b></div><div class="s">Best<b id="best">0</b></div></div>
+      <div class="boardWrap">
+        <canvas id="game" width="570" height="570"></canvas>
+        <div class="overlay" id="overlay">
+          <h2 id="ovTitle">Ritual Snake</h2>
+          <p id="ovText">Guide the Ritual knot through the cosmos. Eat the glowing logos to grow. Don't hit the walls or yourself.</p>
+          <span class="fee">Entry fee: 0.069 RITUAL</span>
+          <button class="primary" id="payBtn">Pay 0.069 RITUAL &amp; Play</button>
+          <button class="ghost" id="practiceBtn">Practice free</button>
+          <button class="primary" id="submitBtn" style="display:none">Save score on-chain</button>
+          <div class="status" id="status"></div>
+        </div>
+      </div>
+      <div class="pad">
+        <span></span><button data-dir="up">▲</button><span></span>
+        <button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
+      </div>
+      <div class="foot">Built on <a href="https://docs.ritual.net" target="_blank">Ritual Chain</a> · Testnet · <a href="https://faucet.ritualfoundation.org" target="_blank">Get test RITUAL</a></div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="lbHead"><h3>🏆 Leaderboard</h3><button class="refresh" id="refresh">Refresh</button></div>
+        <div id="lbBody"><div class="lbEmpty">Loading…</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const CHAIN_HEX='0x7bb';
+const RPC='https://rpc.ritualfoundation.org';
+const FEE='0.069';
+const CONTRACT='0xfc214c7ce29148e2bdece02bf6aaeb5d2f337625';
+const ABI=["function enter() payable","function submitScore(uint256)","function getLeaderboard() view returns (address[],uint256[])","function bestScore(address) view returns (uint256)"];
+
+const cv=$('stars'),cx=cv.getContext('2d');let W,H,st=[],shoot=null;
+function resize(){W=cv.width=innerWidth;H=cv.height=innerHeight;st=[];const n=Math.min(260,Math.floor(W*H/8000));for(let i=0;i<n;i++)st.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.4+.3,p:Math.random()*6.28,s:Math.random()*.02+.004,b:Math.random()<.3});}
+function sky(){cx.clearRect(0,0,W,H);for(const s of st){s.p+=s.s;const a=.35+.65*Math.abs(Math.sin(s.p));cx.globalAlpha=a;cx.fillStyle=s.b?'#8fd6ff':'#ffffff';cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.283);cx.fill();if(a>.93&&s.r>1){cx.globalAlpha=a*.2;cx.beginPath();cx.arc(s.x,s.y,s.r*3,0,6.283);cx.fill();}}if(!shoot&&Math.random()<.004)shoot={x:Math.random()*W,y:Math.random()*H*.5,vx:7+Math.random()*5,vy:2+Math.random()*2,l:0};if(shoot){const gr=cx.createLinearGradient(shoot.x,shoot.y,shoot.x-shoot.vx*11,shoot.y-shoot.vy*11);gr.addColorStop(0,'#cfeeff');gr.addColorStop(1,'rgba(207,238,255,0)');cx.globalAlpha=1;cx.strokeStyle=gr;cx.lineWidth=2;cx.beginPath();cx.moveTo(shoot.x,shoot.y);cx.lineTo(shoot.x-shoot.vx*11,shoot.y-shoot.vy*11);cx.stroke();shoot.x+=shoot.vx;shoot.y+=shoot.vy;shoot.l++;if(shoot.x>W||shoot.y>H||shoot.l>70)shoot=null;}cx.globalAlpha=1;requestAnimationFrame(sky);}
+resize();addEventListener('resize',resize);requestAnimationFrame(sky);
+
+const g=$('game'),gx=g.getContext('2d');
+const GRID=19, CELL=g.width/GRID;
+const COLORS=['#22d3ee','#1d9bf0','#a855f7','#ec4899','#22c55e','#f59e0b','#ef4444','#38bdf8'];
+let sprites={}, logoReady=false;
+const logo=new Image();
+logo.onload=()=>{buildSprites();logoReady=true;};
+logo.src='logo.png';
+function buildSprites(){const set=COLORS.concat(['#ffffff']);for(const c of set){const o=document.createElement('canvas');o.width=o.height=CELL;const oc=o.getContext('2d');oc.drawImage(logo,3,3,CELL-6,CELL-6);oc.globalCompositeOperation='source-in';oc.fillStyle=c;oc.fillRect(0,0,CELL,CELL);sprites[c]=o;}}
+
+let snake,dir,nextDir,food,score,best,speed,playing,ranked,segFrom,segTo,lastStep,parts=[];
+best=parseInt(localStorage.getItem('ritualSnakeBest')||'0',10);$('best').textContent=best;
+
+function reset(){snake=[{x:9,y:9},{x:8,y:9},{x:7,y:9}];dir={x:1,y:0};nextDir=dir;score=0;speed=150;parts=[];segFrom=snake.map(c=>({x:c.x,y:c.y}));segTo=snake.map(c=>({x:c.x,y:c.y}));$('score').textContent='0';placeFood();lastStep=0;}
+function placeFood(){let p;do{p={x:Math.floor(Math.random()*GRID),y:Math.floor(Math.random()*GRID)};}while(snake.some(s=>s.x===p.x&&s.y===p.y));p.c=COLORS[Math.floor(Math.random()*COLORS.length)];food=p;}
+
+function doStep(){
+  dir=nextDir;
+  const head={x:snake[0].x+dir.x,y:snake[0].y+dir.y};
+  const eating=(head.x===food.x&&head.y===food.y);
+  if(head.x<0||head.y<0||head.x>=GRID||head.y>=GRID){return gameOver();}
+  for(let i=0;i<snake.length;i++){if(!eating&&i===snake.length-1)break;if(snake[i].x===head.x&&snake[i].y===head.y){return gameOver();}}
+  const old=snake.map(c=>({x:c.x,y:c.y}));
+  snake.unshift(head);
+  if(eating){score++;$('score').textContent=score;if(speed>78)speed-=4;burst(food.x,food.y,food.c);placeFood();}else{snake.pop();}
+  segFrom=[];segTo=[];
+  for(let k=0;k<snake.length;k++){segTo.push({x:snake[k].x,y:snake[k].y});if(k===0)segFrom.push(old[0]);else if(k<old.length)segFrom.push(old[k]);else segFrom.push(old[old.length-1]);}
+}
+
+function burst(fx,fy,color){const bx=fx*CELL+CELL/2,by=fy*CELL+CELL/2;for(let i=0;i<16;i++){const an=Math.random()*6.283,sp=1+Math.random()*3;parts.push({x:bx,y:by,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp,life:1,color:color});}}
+
+function drawSprite(color,px,py,scale,glow){gx.save();gx.shadowColor=color;gx.shadowBlur=glow;const d=CELL*scale,off=(CELL-d)/2;const sp=logoReady?sprites[color]:null;if(sp){gx.drawImage(sp,px+off,py+off,d,d);}else{gx.fillStyle=color;gx.beginPath();gx.arc(px+CELL/2,py+CELL/2,CELL*0.34*scale,0,6.283);gx.fill();}gx.restore();}
+
+let pulse=0;
+function loop(ts){
+  requestAnimationFrame(loop);
+  gx.clearRect(0,0,g.width,g.height);
+  gx.globalAlpha=.10;gx.fillStyle='#3b82f6';for(let i=0;i<GRID;i++)for(let j=0;j<GRID;j++){gx.beginPath();gx.arc(i*CELL+CELL/2,j*CELL+CELL/2,1,0,6.283);gx.fill();}gx.globalAlpha=1;
+  if(!snake){return;}
+  if(playing){if(!lastStep)lastStep=ts;if(ts-lastStep>=speed){doStep();lastStep=ts;}}
+  const t=playing?Math.min((ts-lastStep)/speed,1):1;
+  pulse+=.09;const fs=1+Math.sin(pulse)*.1;
+  drawSprite(food.c,food.x*CELL,food.y*CELL,fs,16);
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.x+=p.vx;p.y+=p.vy;p.vx*=.94;p.vy*=.94;p.life-=.03;if(p.life<=0){parts.splice(i,1);continue;}gx.globalAlpha=p.life;gx.fillStyle=p.color;gx.beginPath();gx.arc(p.x,p.y,2.4*p.life+.6,0,6.283);gx.fill();}gx.globalAlpha=1;
+  if(segFrom&&segTo){for(let k=segTo.length-1;k>=0;k--){const f=segFrom[k]||segTo[k];const to=segTo[k];const x=(f.x+(to.x-f.x)*t)*CELL;const y=(f.y+(to.y-f.y)*t)*CELL;const color=k===0?'#ffffff':COLORS[(k-1)%COLORS.length];drawSprite(color,x,y,k===0?1.05:0.94,k===0?22:13);}}
+}
+requestAnimationFrame(loop);
+
+function start(isRanked){reset();ranked=isRanked;playing=true;$('overlay').classList.add('hidden');}
+function gameOver(){playing=false;if(score>best){best=score;localStorage.setItem('ritualSnakeBest',String(best));$('best').textContent=best;}$('ovTitle').textContent='Game Over';$('ovText').innerHTML='You scored <b style="color:#22d3ee">'+score+'</b>. The knot never ends — play again.';$('payBtn').textContent='Play again (0.069)';$('payBtn').disabled=false;$('practiceBtn').style.display='inline-block';$('status').textContent='';const canSave=ranked&&score>0;$('submitBtn').style.display=canSave?'inline-block':'none';$('submitBtn').disabled=false;$('submitBtn').textContent='Save score on-chain';$('overlay').classList.remove('hidden');}
+
+function setDir(nx,ny){if(!playing)return;if(nx===-dir.x&&ny===-dir.y)return;nextDir={x:nx,y:ny};}
+const KEY={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+addEventListener('keydown',e=>{if(KEY[e.key]){e.preventDefault();setDir(KEY[e.key][0],KEY[e.key][1]);}});
+document.querySelectorAll('.pad button').forEach(b=>{b.onclick=()=>{const m={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[b.dataset.dir];setDir(m[0],m[1]);};});
+let tsx=null,tsy=null;g.addEventListener('touchstart',e=>{const t=e.touches[0];tsx=t.clientX;tsy=t.clientY;},{passive:true});
+g.addEventListener('touchmove',e=>{if(tsx==null)return;const t=e.touches[0];const dx=t.clientX-tsx,dy=t.clientY-tsy;if(Math.abs(dx)+Math.abs(dy)<24)return;if(Math.abs(dx)>Math.abs(dy))setDir(dx>0?1:-1,0);else setDir(0,dy>0?1:-1);tsx=t.clientX;tsy=t.clientY;e.preventDefault();},{passive:false});
+
+async function ensureRitual(){const cid=await window.ethereum.request({method:'eth_chainId'});if(cid===CHAIN_HEX)return;try{await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:CHAIN_HEX}]});}catch(e){if(e.code===4902){await window.ethereum.request({method:'wallet_addEthereumChain',params:[{chainId:CHAIN_HEX,chainName:'Ritual Testnet',rpcUrls:['https://rpc.ritualfoundation.org'],nativeCurrency:{name:'RITUAL',symbol:'RITUAL',decimals:18},blockExplorerUrls:['https://explorer.ritualfoundation.org']}]});}else throw e;}}
+async function connect(){const provider=new ethers.BrowserProvider(window.ethereum);await window.ethereum.request({method:'eth_requestAccounts'});await ensureRitual();const signer=await provider.getSigner();window.__acc=(await signer.getAddress());return signer;}
+
+async function payAndPlay(){const addr=CONTRACT;if(!window.ethereum){$('status').innerHTML='❌ MetaMask not found. Open via http (server or Vercel), not file://.';return;}$('payBtn').disabled=true;$('submitBtn').style.display='none';try{$('status').textContent='Connecting wallet…';const signer=await connect();const c=new ethers.Contract(addr,ABI,signer);$('status').textContent='Confirm the 0.069 RITUAL entry in MetaMask…';const tx=await c.enter({value:ethers.parseEther(FEE)});$('status').textContent='Waiting for confirmation…';await tx.wait();start(true);}catch(e){$('status').innerHTML='❌ '+(e.shortMessage||e.message||'Payment failed');$('payBtn').disabled=false;}}
+async function saveScore(){const addr=CONTRACT;$('submitBtn').disabled=true;try{$('status').textContent='Connecting wallet…';const signer=await connect();const c=new ethers.Contract(addr,ABI,signer);$('status').textContent='Confirm the score transaction…';const tx=await c.submitScore(score);$('status').textContent='Saving on-chain…';await tx.wait();$('status').innerHTML='✅ Score saved!';loadLeaderboard();}catch(e){$('status').innerHTML='❌ '+(e.shortMessage||e.message||'Failed');$('submitBtn').disabled=false;}}
+
+function short(a){return a.slice(0,6)+'…'+a.slice(-4);}
+async function loadLeaderboard(){const addr=CONTRACT;$('lbBody').innerHTML='<div class="lbEmpty">Loading…</div>';try{const provider=new ethers.JsonRpcProvider(RPC);const c=new ethers.Contract(addr,ABI,provider);const res=await c.getLeaderboard();let rows=res[0].map((a,i)=>({a:a,s:Number(res[1][i])}));rows.sort((x,y)=>y.s-x.s);rows=rows.slice(0,10);if(!rows.length){$('lbBody').innerHTML='<div class="lbEmpty">No scores yet — be the first!</div>';return;}const me=(window.__acc||'').toLowerCase();$('lbBody').innerHTML=rows.map((r,i)=>{const medal=i===0?'🥇':i===1?'🥈':i===2?'🥉':('#'+(i+1));const mine=r.a.toLowerCase()===me?' mine':'';return '<div class="lbRow'+mine+'"><span class="lbRank">'+medal+'</span><img class="lbAv" src="https://effigy.im/a/'+r.a+'.png" onerror="this.remove()"><span class="lbAddr">'+short(r.a)+'</span><span class="lbScore">'+r.s+'</span></div>';}).join('');}catch(e){$('lbBody').innerHTML='<div class="lbEmpty">Could not load leaderboard: '+(e.shortMessage||e.message)+'</div>';}}
+
+$('payBtn').onclick=()=>payAndPlay();
+$('practiceBtn').onclick=()=>start(false);
+$('submitBtn').onclick=()=>saveScore();
+$('refresh').onclick=()=>loadLeaderboard();
+loadLeaderboard();
+</script>
+</body>
+</html>
